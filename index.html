@@ -136,7 +136,11 @@ header h1{font-size:clamp(22px,5vw,34px);color:var(--gold)}
 .hist{margin-top:12px;font-size:14px;color:var(--mute)}
 .hist div{padding:6px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px}
 footer{color:var(--mute);font-size:12px;padding:16px 0 90px;border-top:1px solid var(--line)}
-#fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:30px;font-size:30px;line-height:1;padding:0;z-index:5}
+#fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));height:52px;border-radius:26px;font-size:16px;padding:0 18px;z-index:5}
+.addp{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.addp button{min-height:38px;font-size:14px}
+.picks.tidy button.mine::after{content:" ✕";color:var(--red)}
+.picks button.mine{border-style:dashed}
 </style>
 <section class="all"><div class="wrap">
   <h2>登録中のすべて</h2>
@@ -154,7 +158,7 @@ footer{color:var(--mute);font-size:12px;padding:16px 0 90px;border-top:1px solid
 </div></section>
 
 <footer><div class="wrap">赤＝期限まで3日以内（または期限切れ）、黄＝10日以内。開封後の目安がある物は、開封した日から数えた期限で表示します。</div></footer>
-<button class="pri" id="fab" aria-label="今日の日付で登録">＋</button>
+<button class="pri" id="fab">＋ 今日の日付で登録</button>
 
 <style>
 #sheet{position:fixed;inset:0;background:#000b;z-index:8;display:flex;align-items:flex-end;justify-content:center}
@@ -190,6 +194,10 @@ footer{color:var(--mute);font-size:12px;padding:16px 0 90px;border-top:1px solid
         <div class="picks juice" id="pJuice"></div>
       </div>
       <div class="one"><label><span id="nameLbl">② 品名</span><input id="fName" placeholder="例：ライム、生クリーム"></label></div>
+      <div class="addp" id="addBox" hidden>
+        <button type="button" id="addPreset">＋ この品名をボタンに追加</button>
+        <button type="button" id="tidy" aria-pressed="false">ボタンを整理</button>
+      </div>
       <div class="two">
         <label>期限日（ラベルの日付）<input type="date" id="fExp"></label>
         <label>数量<input id="fQty" placeholder="例：2本、500ml"></label>
@@ -314,7 +322,7 @@ function render(){
   const fl=filter==="すべて"?a:a.filter(i=>i.cat===filter);
   $("allList").innerHTML=fl.length?fl.map(card).join(""):`<div class="empty">該当するものはありません</div>`;
   renderRec();
-  if(!$("sheet").hidden&&sheetDay)renderDayItems();
+  if(!$("sheet").hidden){if(sheetDay)renderDayItems();if(cat)renderPicks()}
 }
 function renderCal(a){
   const y=view.getFullYear(),m=view.getMonth();
@@ -336,25 +344,38 @@ function renderCal(a){
 }
 function renderRec(){
   const ym=todayStr().slice(0,7);
-  const done=items.filter(i=>i.status!=="active"&&(i.closed||"").slice(0,7)===ym);
+  const isDone=i=>i.status==="used"||i.status==="wasted";
+  const done=items.filter(i=>isDone(i)&&(i.closed||"").slice(0,7)===ym);
   const u=done.filter(i=>i.status==="used").length,w=done.filter(i=>i.status==="wasted").length,tot=u+w;
   $("lossRate").textContent=tot?Math.round(w/tot*100)+"%":"—";
   const mx=Math.max(u,w,1);
   $("recBars").innerHTML=[["使い切り",u,"var(--ok)"],["廃棄",w,"var(--red)"]].map(([l,n,c])=>`<div class="bar"><span>${l}</span><div class="track"><div class="fill" style="width:${n/mx*100}%;background:${c}"></div></div><span>${n}件</span></div>`).join("");
-  const recent=items.filter(i=>i.status!=="active").sort((a,b)=>(b.closed||"").localeCompare(a.closed||"")).slice(0,12);
+  const recent=items.filter(isDone).sort((a,b)=>(b.closed||"").localeCompare(a.closed||"")).slice(0,12);
   $("hist").innerHTML=recent.map(i=>`<div><span>${esc(i.closed?md(i.closed):"")} ${esc(label(i))}</span><span style="color:${i.status==="used"?"var(--ok)":"var(--red)"}">${i.status==="used"?"使い切り":"廃棄"} <button type="button" data-a="undo" data-id="${esc(i.id)}" style="min-height:34px;font-size:12px;padding:0 8px;margin-left:6px">戻す</button></span></div>`).join("");
 }
 
 /* ---- 入力シート ---- */
-function setCat(c){
-  cat=c;
-  $("pCat").innerHTML=CATS.map(x=>`<button type="button" data-c="${x}" aria-pressed="${x===c}">${x}</button>`).join("");
-  const ps=PRESETS[c]||[];
-  $("pJuice").innerHTML=ps.map(j=>`<button type="button" data-j="${esc(j)}" aria-pressed="false">${esc(j)}</button>`).join("");
-  $("juiceBox").hidden=!ps.length;
-  $("pickLbl").textContent=c==="ジュース"?"② ジュースの種類をタップ":"② 品名をタップ";
-  $("nameLbl").textContent=ps.length?"品名（ボタンにない物はここに入力）":"② 品名";
+/* みんなで追加したボタン（スプレッドシートに status="preset" の行として保存） */
+const mine=c=>items.filter(i=>i.status==="preset"&&i.cat===c);
+let tidy=false;
+function renderPicks(){
+  const c=cat,base=PRESETS[c]||[];
+  const extra=mine(c).filter(i=>!base.includes(i.name));
+  $("pJuice").innerHTML=base.map(j=>`<button type="button" data-j="${esc(j)}" aria-pressed="false">${esc(j)}</button>`).join("")
+    +extra.map(i=>`<button type="button" class="mine" data-j="${esc(i.name)}" data-pid="${esc(i.id)}" aria-pressed="false">${esc(i.name)}</button>`).join("");
+  const n=base.length+extra.length;
+  $("juiceBox").hidden=!n;
+  $("pJuice").classList.toggle("tidy",tidy);
+  $("pickLbl").textContent=tidy?"✕の付いたボタンをタップすると消せます（点線のボタンがみんなで追加した物）":c==="ジュース"?"② ジュースの種類をタップ":"② 品名をタップ";
+  $("nameLbl").textContent=n?"品名（ボタンにない物はここに入力）":"② 品名";
+  $("addBox").hidden=!c;
+  $("tidy").hidden=!extra.length;$("tidy").setAttribute("aria-pressed",String(tidy));$("tidy").textContent=tidy?"整理をおわる":"ボタンを整理";
   markJuice();
+}
+function setCat(c){
+  cat=c;tidy=false;
+  $("pCat").innerHTML=CATS.map(x=>`<button type="button" data-c="${x}" aria-pressed="${x===c}">${x}</button>`).join("");
+  renderPicks();
   if(c&&!editId){$("fPlace").value=catPlace(c)}
   $("fErr").textContent="";
 }
@@ -387,8 +408,24 @@ $("sheet").addEventListener("click",e=>{if(e.target===$("sheet"))closeSheet()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("sheet").hidden)closeSheet()});
 $("fab").onclick=()=>openSheet(todayStr());
 $("pCat").addEventListener("click",e=>{const c=e.target.closest("button")?.dataset.c;if(c)setCat(c)});
-$("pJuice").addEventListener("click",e=>{const j=e.target.closest("button")?.dataset.j;if(j){$("fName").value=j;if(!editId)$("fPlace").value=PLACE_OF[j]||catPlace(cat);markJuice();$("fErr").textContent=""}});
+$("pJuice").addEventListener("click",async e=>{const btn=e.target.closest("button");if(!btn)return;
+  if(tidy){
+    if(!btn.dataset.pid){$("fErr").textContent="最初から入っているボタンは消せません";return}
+    if(!(await ask(`「${btn.dataset.j}」のボタンを消しますか？（登録済みの品はそのまま残ります）`)))return;
+    try{await remove(btn.dataset.pid)}catch(err){saveErr()}
+    if(!mine(cat).length)tidy=false;renderPicks();return}
+  const j=btn.dataset.j;if(j){$("fName").value=j;if(!editId)$("fPlace").value=PLACE_OF[j]||mine(cat).find(i=>i.name===j)?.place||catPlace(cat);markJuice();$("fErr").textContent=""}});
 $("fName").addEventListener("input",()=>{markJuice();$("fErr").textContent=""});
+$("tidy").onclick=()=>{tidy=!tidy;$("fErr").textContent="";renderPicks()};
+$("addPreset").onclick=async()=>{
+  const name=$("fName").value.trim();
+  if(!cat){$("fErr").textContent="先にカテゴリを選んでください";return}
+  if(!name){$("fErr").textContent="追加したい品名を入力してから押してください（例：チーズ盛合せ）";return}
+  if((PRESETS[cat]||[]).includes(name)||mine(cat).some(i=>i.name===name)){$("fErr").textContent="そのボタンはもうあります";markJuice();return}
+  const id="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const obj={name,exp:"",cat,place:$("fPlace").value,qty:"",memo:"",by:$("fBy").value.trim(),openDays:0,opened:"",status:"preset",created:new Date().toISOString(),closed:""};
+  try{await put(id,obj);$("fErr").textContent="";renderPicks()}catch(err){saveErr()}
+};
 
 $("f").addEventListener("submit",async e=>{
   e.preventDefault();
