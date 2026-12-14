@@ -232,7 +232,8 @@ footer{color:var(--mute);font-size:12px;padding:16px 0 90px;border-top:1px solid
 <div id="login" hidden>
   <form id="loginF">
     <h1>SPEC 使い切りカレンダー</h1>
-    <label>パスワード<input type="password" id="pw" autocomplete="current-password"></label>
+    <label>パスワード<input type="password" id="pw" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url"></label>
+    <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)"><input type="checkbox" id="pwShow" style="width:22px;min-height:22px;height:22px"> 入力した文字を表示する</label>
     <p id="loginErr"></p>
     <button class="pri" id="loginBtn">ひらく</button>
   </form>
@@ -476,9 +477,10 @@ $("next").onclick=()=>{view.setMonth(view.getMonth()+1);render()};
 $("thisM").onclick=()=>{view=new Date();view.setDate(1);render()};
 
 /* ---- ログイン・接続 ---- */
+$("pwShow").onchange=()=>{$("pw").type=$("pwShow").checked?"text":"password"};
 function showLogin(msg){$("login").hidden=false;$("loginErr").textContent=msg||"";$("pw").value="";$("pw").focus()}
 $("loginF").addEventListener("submit",async e=>{
-  e.preventDefault();PW=$("pw").value.trim();
+  e.preventDefault();PW=$("pw").value.normalize("NFKC").replace(/\s/g,"");
   if(!PW){$("loginErr").textContent="パスワードを入力してください";return}
   $("loginBtn").disabled=true;$("loginErr").textContent="確認中…";
   try{await load();try{localStorage.setItem("specPw",PW)}catch(e){}$("login").hidden=true}
