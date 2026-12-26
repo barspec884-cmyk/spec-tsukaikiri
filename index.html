@@ -191,6 +191,7 @@ footer{color:var(--mute);font-size:12px;padding:16px 0 150px;border-top:1px soli
 .hchk input{width:28px;min-height:28px;height:28px;flex:none;accent-color:var(--gold)}
 .hchk small{display:block;color:var(--mute);font-size:12px}
 #hNotes{width:100%;min-height:84px;font:inherit;font-size:16px;color:inherit;background:var(--inp);border:1px solid var(--line);border-radius:10px;padding:8px 12px;resize:vertical}
+#hWaste{margin-top:8px;padding:8px 12px;border:1px solid var(--line);border-left:6px solid var(--red);border-radius:10px;font-size:14px;overflow-wrap:anywhere}
 #hMsg{min-height:1.5em;margin:10px 0;font-size:14px;color:var(--ok)}#hMsg.bad{color:var(--red)}
 #hSave{width:100%;min-height:54px}
 .hfold summary{cursor:pointer;font-weight:700;min-height:32px}
@@ -264,6 +265,7 @@ footer{color:var(--mute);font-size:12px;padding:16px 0 150px;border-top:1px soli
   <div class="hbox">
     <label class="hl" for="hNotes">備考（異常があった場合のみ）</label>
     <textarea id="hNotes" placeholder="例：冷蔵庫が12℃→扉閉め確認、以後6℃に復帰。廃棄：カットレモン。"></textarea>
+    <div id="hWaste" hidden></div>
     <div id="hMsg" role="status"></div>
     <button type="button" class="pri" id="hSave">今日の分を保存</button>
   </div>
@@ -590,7 +592,7 @@ document.addEventListener("click",async e=>{
   try{
     if(a==="used"||a==="wasted"){
       if(a==="wasted"&&!(await ask(`「${label(it)}」を廃棄として記録しますか？`)))return;
-      await patch(id,{status:a,closed:todayStr()});
+      await patch(id,{status:a,closed:hToday()});
     }else if(a==="undo"){await patch(id,{status:"active",closed:""})}
     else if(a==="open"){await patch(id,{opened:todayStr()})}
     else if(a==="edit"){openSheet("",it)}
@@ -611,6 +613,9 @@ const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(
 let loaded=false,hPend=store("haccpPending")||{},hTemp={fridge:null,freezer:null},hDirty=false,hShown="",hSaving=false;
 const hRead=i=>{let r={};try{r=JSON.parse(i.memo)||{}}catch(e){}return {date:i.exp,staff:i.by||"",fridge:r.fridge??null,freezer:r.freezer??null,checks:r.checks||{},notes:r.notes||"",savedAt:r.savedAt||""}};
 const hAll=()=>items.filter(i=>i.status==="haccp").map(hRead).sort((a,b)=>b.date.localeCompare(a.date));
+/* 使い切り側で「廃棄」にした物を、その営業日のHACCP記録に自動で載せる（「戻す」を押せば消える） */
+const hWaste=day=>items.filter(i=>i.status==="wasted"&&i.closed===day).map(i=>label(i)+(i.qty?`（${i.qty}）`:"")).join("、");
+const hNote=r=>{const w=hWaste(r.date);return [r.notes,w&&"廃棄："+w].filter(Boolean).join(" ／ ")};
 const t1=v=>v==null?"-":Number(v).toFixed(1);
 /* 電波がない時に端末へ一時保存した分を、一覧に重ねる／あとで送る */
 function hMerge(){for(const [id,o] of Object.entries(hPend)){items=items.filter(i=>i.id!==id);items.push({id,...o})}}
@@ -640,10 +645,11 @@ function hRender(){
   const n=active().map(i=>left(eff(i))),x=n.filter(v=>v<0).length,z=n.filter(v=>v===0).length,s3=n.filter(v=>v>0&&v<=3).length;
   const e=$("hExp");e.classList.toggle("r",x+z+s3>0);
   e.textContent=x+z+s3?`食材の期限：${[x&&`期限切れ ${x}件`,z&&`今日まで ${z}件`,s3&&`3日以内 ${s3}件`].filter(Boolean).join("・")} ›`:loaded?"食材の期限：3日以内のものはありません":"食材の期限：確認中…";
+  const w=hWaste(day);$("hWaste").hidden=!w;$("hWaste").textContent=w?`今日の廃棄（自動で記録に載ります）：${w}`:"";
   const ms=[...new Set(all.map(r=>r.date.slice(0,7)))],sel=$("hMonth"),keep=sel.value;
   sel.innerHTML=ms.map(m=>`<option value="${esc(m)}">${esc(m.replace("-","年"))}月</option>`).join("")+`<option value="all">全期間</option>`;
   if([...sel.options].some(o=>o.value===keep)&&(keep!=="all"||hPicked))sel.value=keep;
-  $("hHist").innerHTML=all.length?all.slice(0,31).map(r=>`<tr><td>${esc(md(r.date))}</td><td>${esc(r.staff)}</td><td>${t1(r.fridge)}</td><td>${t1(r.freezer)}</td><td>${esc(r.notes)}</td></tr>`).join(""):`<tr><td colspan="5">まだ記録がありません</td></tr>`;
+  $("hHist").innerHTML=all.length?all.slice(0,31).map(r=>`<tr><td>${esc(md(r.date))}</td><td>${esc(r.staff)}</td><td>${t1(r.fridge)}</td><td>${t1(r.freezer)}</td><td>${esc(hNote(r))}</td></tr>`).join(""):`<tr><td colspan="5">まだ記録がありません</td></tr>`;
 }
 let hPicked=false;$("hMonth").onchange=()=>{hPicked=true};
 $("hStaff").onchange=hTouch;$("hNotes").oninput=hTouch;$("hChecks").addEventListener("change",hTouch);
@@ -687,7 +693,7 @@ $("hOpenRep").onclick=()=>{
   <p>店舗名：Bar SPEC　／　期間：${esc(per)}（${rows.length}日分）<br>出力日：${todayStr()}　／　この記録の開始日：${esc(first)}</p>
   <table><thead><tr><th rowspan="2">日付</th><th rowspan="2">担当</th><th colspan="2">温度（℃）</th><th colspan="6">一般衛生管理の確認</th><th rowspan="2" style="width:28%">備考（異常時の対応・廃棄など）</th></tr>
   <tr><th>冷蔵庫</th><th>冷凍庫</th><th>従業員<br>体調</th><th>手洗い<br>消毒</th><th>製氷機<br>氷周り</th><th>カットフルーツ<br>ガーニッシュ</th><th>器具<br>洗浄消毒</th><th>クロス<br>衛生</th></tr></thead>
-  <tbody>${rows.length?rows.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.staff)}</td><td>${tp(r.fridge,10)}</td><td>${tp(r.freezer,-18)}</td>${H_CHECKS.map(k=>`<td>${r.checks[k]?"○":'<span class="bad">×</span>'}</td>`).join("")}<td class="l">${esc(r.notes)}</td></tr>`).join(""):'<tr><td colspan="11">この期間の記録はありません</td></tr>'}</tbody></table>
+  <tbody>${rows.length?rows.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.staff)}</td><td>${tp(r.fridge,10)}</td><td>${tp(r.freezer,-18)}</td>${H_CHECKS.map(k=>`<td>${r.checks[k]?"○":'<span class="bad">×</span>'}</td>`).join("")}<td class="l">${esc(hNote(r))}</td></tr>`).join(""):'<tr><td colspan="11">この期間の記録はありません</td></tr>'}</tbody></table>
   <p>○＝実施・異常なし　×＝未実施　赤字＝基準外（冷蔵庫10℃超／冷凍庫-18℃超）<br>基準外のときは、備考欄に対応内容を記録しています。日付は営業日です（深夜は前日の営業分）。</p><div class="sign">確認者<span></span></div>`;
   $("hReport").hidden=false;document.body.classList.add("rep");document.body.style.overflow="hidden"};
 $("hRepClose").onclick=()=>{$("hReport").hidden=true;document.body.classList.remove("rep");document.body.style.overflow=""};
@@ -695,7 +701,7 @@ $("hRepPrint").onclick=()=>window.print();
 $("hCsv").onclick=async()=>{
   const rows=hRows();if(!rows.length){hMsg("まだ記録がありません",true);return}
   const q=v=>{v=String(v??"");return /[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v};
-  const csv=[["date","staff","health","handwash","iceClean","fruitCheck","toolsClean","clothHygiene","fridgeTemp","freezerTemp","notes","savedAt"],...rows.map(r=>[r.date,r.staff,...H_CHECKS.map(k=>r.checks[k]?"OK":"NG"),r.fridge,r.freezer,r.notes,r.savedAt])].map(r=>r.map(q).join(",")).join("\n");
+  const csv=[["date","staff","health","handwash","iceClean","fruitCheck","toolsClean","clothHygiene","fridgeTemp","freezerTemp","notes","savedAt"],...rows.map(r=>[r.date,r.staff,...H_CHECKS.map(k=>r.checks[k]?"OK":"NG"),r.fridge,r.freezer,hNote(r),r.savedAt])].map(r=>r.map(q).join(",")).join("\n");
   const file=new File(["\uFEFF"+csv],`HACCP_BarSPEC_${$("hMonth").value}.csv`,{type:"text/csv"});
   try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:"HACCP記録（Bar SPEC）"});return}}catch(e){if(e.name==="AbortError")return}
   const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
