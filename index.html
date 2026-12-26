@@ -200,6 +200,14 @@ footer{color:var(--mute);font-size:12px;padding:16px 0 150px;border-top:1px soli
 #tabs button[aria-pressed=true]{color:var(--gold);border-top-color:var(--gold);font-weight:700}
 #tabs i{font-style:normal;font-size:12px;font-weight:700;background:var(--yel);color:#2a2104;border-radius:9px;padding:2px 8px;margin-left:6px}
 #tabs i[hidden]{display:none}
+/* パソコン・iPadなど広い画面では、切り替えボタンを上に出す（下だとタスクバーに隠れることがあるため） */
+@media(min-width:700px){body{padding-top:64px}
+  #tabs{top:0;bottom:auto;border-top:0;border-bottom:1px solid var(--line);padding-bottom:0}
+  #tabs button{font-size:18px;border-top:0;border-bottom:3px solid transparent}
+  #tabs button[aria-pressed=true]{border-bottom-color:var(--gold)}
+  #fab{bottom:calc(40px + env(safe-area-inset-bottom))}
+  .alert{scroll-margin-top:64px}}
+@media print{body.rep{padding-top:0}}
 #hDrumBg{position:fixed;inset:0;background:#000b;z-index:8;display:flex;align-items:flex-end;justify-content:center}
 #hDrumBg[hidden]{display:none}
 .hdrum{background:var(--panel);border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:520px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
