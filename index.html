@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SPEC 使い切りカレンダー</title>
+<title>SPEC 使い切り＋HACCP</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon-32.png">
@@ -44,6 +44,7 @@ header h1{font-size:clamp(22px,5vw,34px);color:var(--gold)}
 .legend{display:flex;gap:12px;font-size:13px;color:var(--mute);flex-wrap:wrap}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 </style>
+<div id="viewUse">
 <header><div class="wrap">
   <h1>SPEC 使い切りカレンダー</h1>
   <div>
@@ -135,8 +136,8 @@ header h1{font-size:clamp(22px,5vw,34px);color:var(--gold)}
 .big{font-family:Fraunces,serif;font-size:38px;color:var(--gold);line-height:1}
 .hist{margin-top:12px;font-size:14px;color:var(--mute)}
 .hist div{padding:6px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px}
-footer{color:var(--mute);font-size:12px;padding:16px 0 90px;border-top:1px solid var(--line)}
-#fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));height:52px;border-radius:26px;font-size:16px;padding:0 18px;z-index:5}
+footer{color:var(--mute);font-size:12px;padding:16px 0 150px;border-top:1px solid var(--line)}
+#fab{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));height:52px;border-radius:26px;font-size:16px;padding:0 18px;z-index:5}
 .addp{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .addp button{min-height:38px;font-size:14px}
 .picks.tidy button.mine::after{content:" ✕";color:var(--red)}
@@ -159,6 +160,116 @@ footer{color:var(--mute);font-size:12px;padding:16px 0 90px;border-top:1px solid
 
 <footer><div class="wrap">赤＝期限まで3日以内（または期限切れ）、黄＝10日以内。開封後の目安がある物は、開封した日から数えた期限で表示します。</div></footer>
 <button class="pri" id="fab">＋ 今日の日付で登録</button>
+</div>
+
+<!-- ============ HACCP 日次チェック ============ -->
+<style>
+#viewUse[hidden],#viewH[hidden]{display:none}
+#viewH .wrap{max-width:720px;padding-bottom:110px}
+.hhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:12px 0}
+.hhead h1{font-size:clamp(22px,5vw,34px);color:var(--gold)}
+#hSync{font-size:12px;color:var(--mute)}#hSync.bad{color:var(--red)}
+.hbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.hday{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.hday b{font-size:20px}
+.hst{border-radius:999px;padding:4px 14px;font-size:14px;font-weight:700;border:1px solid var(--yel);color:var(--yel)}
+.hst.done{border-color:var(--ok);color:var(--ok)}.hst.wait{border-color:var(--amber);color:var(--amber)}
+#hBy{font-size:13px;color:var(--mute)}
+#hExp{width:100%;text-align:start;padding:10px 14px;margin-bottom:12px;border-left:6px solid var(--ok)}
+#hExp.r{border-left-color:var(--red)}
+.hl{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.htemps{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.htemps small{display:block;color:var(--mute);font-size:12px;margin-top:4px}
+.htemp{width:100%;min-height:56px;font-size:22px;font-weight:700}
+.htemp.unset{font-size:15px;font-weight:400;color:var(--mute)}
+.htemp.hot{border-color:var(--red);color:var(--red)}
+.hchk{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.hchk:last-of-type{border-bottom:0}
+.hchk input{width:28px;min-height:28px;height:28px;flex:none;accent-color:var(--gold)}
+.hchk small{display:block;color:var(--mute);font-size:12px}
+#hNotes{width:100%;min-height:84px;font:inherit;font-size:16px;color:inherit;background:#0f0d0b;border:1px solid var(--line);border-radius:10px;padding:8px 12px;resize:vertical}
+#hMsg{min-height:1.5em;margin:10px 0;font-size:14px;color:var(--ok)}#hMsg.bad{color:var(--red)}
+#hSave{width:100%;min-height:54px}
+.hfold summary{cursor:pointer;font-weight:700;min-height:32px}
+.hbtns{display:grid;gap:8px;margin:12px 0}
+.htbl{overflow-x:auto}.htbl table{width:100%;border-collapse:collapse;font-size:13px}
+.htbl th,.htbl td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.htbl th{color:var(--mute);font-weight:500;white-space:nowrap}.htbl td:first-child{white-space:nowrap}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:1fr 1fr;background:#12100e;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+#tabs button{min-height:60px;border:0;border-radius:0;background:none;color:var(--mute);border-top:3px solid transparent}
+#tabs button[aria-pressed=true]{color:var(--gold);border-top-color:var(--gold);font-weight:700}
+#tabs i{font-style:normal;font-size:12px;font-weight:700;background:var(--yel);color:#2a2104;border-radius:9px;padding:2px 8px;margin-left:6px}
+#tabs i[hidden]{display:none}
+#hDrumBg{position:fixed;inset:0;background:#000b;z-index:8;display:flex;align-items:flex-end;justify-content:center}
+#hDrumBg[hidden]{display:none}
+.hdrum{background:var(--panel);border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:520px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.hdrum .top{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.dwrap{position:relative;max-width:360px;margin:8px auto 0}
+.dwrap::before{content:"";position:absolute;left:16px;right:16px;top:88px;height:44px;background:#ffffff14;border-radius:10px;pointer-events:none}
+#hDrum{height:220px;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none}
+#hDrum::-webkit-scrollbar{display:none}
+#hDrum .pad{height:88px}
+#hDrum .it{height:44px;line-height:44px;text-align:center;scroll-snap-align:center;font-size:18px;color:var(--mute)}
+#hDrum .it.sel{color:var(--ink);font-size:24px;font-weight:700}
+#hReport{position:fixed;inset:0;z-index:20;background:#fff;color:#111;overflow:auto;color-scheme:light}
+#hReport[hidden]{display:none}
+#hReport .bar{position:sticky;top:0;display:flex;gap:10px;padding:10px;background:#f3f3f3;border-bottom:1px solid #ccc}
+#hReport .bar button{background:#fff;color:#111;border-color:#999}
+#hRepBody{padding:16px;min-width:760px}
+#hRepBody h2{font-family:"Noto Sans JP",sans-serif;font-size:18px;margin-bottom:6px}
+#hRepBody p{font-size:12px;color:#333;margin:6px 0}
+#hRepBody table{width:100%;border-collapse:collapse}
+#hRepBody th,#hRepBody td{border:1px solid #888;padding:5px 4px;font-size:11px;text-align:center}
+#hRepBody th{background:#eee}#hRepBody td.l{text-align:left}
+#hRepBody .bad{color:#c00;font-weight:700}
+#hRepBody .sign{text-align:right;margin-top:16px}
+#hRepBody .sign span{display:inline-block;width:90px;height:40px;border:1px solid #888;vertical-align:middle;margin-left:6px}
+@media print{@page{size:A4 landscape;margin:10mm}
+  body.rep{background:#fff}body.rep>*:not(#hReport){display:none!important}
+  body.rep #hReport{position:static;overflow:visible}#hReport .bar{display:none}#hRepBody{padding:0;min-width:0}#hRepBody tr{break-inside:avoid}}
+</style>
+<div id="viewH" hidden><div class="wrap">
+  <div class="hhead"><h1>HACCP 日次チェック</h1><div id="hSync"></div></div>
+  <div class="hbox"><div class="hday"><b id="hDate"></b><span class="hst" id="hState">未記録</span></div>
+    <div id="hBy"></div></div>
+  <button type="button" id="hExp"></button>
+  <div class="hbox">
+    <label class="hl" for="hStaff">担当スタッフ</label>
+    <select id="hStaff"><option value="">選択してください</option><option>SPEC</option><option>STAFF_A</option><option>STAFF_B</option><option>STAFF_C</option></select>
+    <div class="htemps">
+      <div><span class="hl">冷蔵庫温度</span><button type="button" class="htemp unset" id="hFridge"></button><small>目安：10℃以下</small></div>
+      <div><span class="hl">冷凍庫温度</span><button type="button" class="htemp unset" id="hFreezer"></button><small>目安：-18℃以下</small></div>
+    </div>
+  </div>
+  <div class="hbox" id="hChecks">
+    <label class="hchk"><input type="checkbox" data-h="health"><span><b>従業員の体調確認（異常なし）</b><small>発熱・下痢・嘔吐などが無いことを確認</small></span></label>
+    <label class="hchk"><input type="checkbox" data-h="handwash"><span><b>手洗い・消毒 実施</b><small>営業前／必要時に実施</small></span></label>
+    <label class="hchk"><input type="checkbox" data-h="ice"><span><b>製氷機・氷周りの清潔確認</b><small>スコップ専用・保管状況も含む</small></span></label>
+    <label class="hchk"><input type="checkbox" data-h="fruit"><span><b>カットフルーツ／ガーニッシュ 状態確認</b><small>変色・異臭・ドリップなど</small></span></label>
+    <label class="hchk"><input type="checkbox" data-h="tools"><span><b>まな板・包丁・器具 洗浄消毒</b><small>交差汚染の防止</small></span></label>
+    <label class="hchk"><input type="checkbox" data-h="cloth"><span><b>グラス拭きクロス 交換・衛生</b><small>濡れっぱなし／使い回しの防止</small></span></label>
+  </div>
+  <div class="hbox">
+    <label class="hl" for="hNotes">備考（異常があった場合のみ）</label>
+    <textarea id="hNotes" placeholder="例：冷蔵庫が12℃→扉閉め確認、以後6℃に復帰。廃棄：カットレモン。"></textarea>
+    <div id="hMsg" role="status"></div>
+    <button type="button" class="pri" id="hSave">今日の分を保存</button>
+  </div>
+  <details class="hbox hfold"><summary>履歴・保健所に見せる記録表</summary>
+    <div class="hbtns">
+      <label><span class="hl">期間</span><select id="hMonth"></select></label>
+      <button type="button" class="pri" id="hOpenRep">保健所に見せる記録表をひらく</button>
+      <button type="button" id="hCsv">CSVを送る・保存する</button>
+    </div>
+    <div class="htbl"><table><thead><tr><th>日付</th><th>担当</th><th>冷蔵</th><th>冷凍</th><th>備考</th></tr></thead><tbody id="hHist"></tbody></table></div>
+  </details>
+</div></div>
+<nav id="tabs"><button type="button" id="tabUse" aria-pressed="true">使い切り</button><button type="button" id="tabH" aria-pressed="false">HACCP<i id="tabBadge" hidden>未記録</i></button></nav>
+<div id="hDrumBg" hidden><div class="hdrum" role="dialog" aria-modal="true" aria-labelledby="hDrumT">
+  <div class="top"><button type="button" id="hDrumNo">やめる</button><b id="hDrumT"></b><button type="button" class="pri" id="hDrumOk">決定</button></div>
+  <div class="dwrap"><div id="hDrum"></div></div>
+</div></div>
+<div id="hReport" hidden><div class="bar"><button type="button" id="hRepClose">閉じる</button><button type="button" id="hRepPrint">印刷・PDF保存</button></div><div id="hRepBody"></div></div>
 
 <style>
 #sheet{position:fixed;inset:0;background:#000b;z-index:8;display:flex;align-items:flex-end;justify-content:center}
@@ -231,7 +342,7 @@ footer{color:var(--mute);font-size:12px;padding:16px 0 90px;border-top:1px solid
 </style>
 <div id="login" hidden>
   <form id="loginF">
-    <h1>SPEC 使い切りカレンダー</h1>
+    <h1>SPEC 使い切り＋HACCP</h1>
     <label>パスワード<input type="password" id="pw" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url"></label>
     <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)"><input type="checkbox" id="pwShow" style="width:22px;min-height:22px;height:22px"> 入力した文字を表示する</label>
     <p id="loginErr"></p>
@@ -288,14 +399,15 @@ async function load(){
   const r=await fetch(API_URL+"?action=list&pw="+encodeURIComponent(PW));
   const j=await r.json();if(!j.ok)throw new Error(j.error||"error");
   items=j.items.map(i=>({...i,openDays:Number(i.openDays)||0}));
+  hMerge();loaded=true;
   setSync("● みんなと共有中（"+new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})+" 更新）");render();
 }
 let busy=0;
-async function sync(){if(busy)return;try{await load()}catch(e){if(e.message==="pw")showLogin("パスワードが変わったようです");else setSync("通信できませんでした。電波を確認してください",true)}}
+async function sync(){if(busy)return;try{await hFlush();await load()}catch(e){if(e.message==="pw")showLogin("パスワードが変わったようです");else setSync("通信できませんでした。電波を確認してください",true)}}
 async function put(id,obj){const i=items.findIndex(x=>x.id===id);if(i>=0)items[i]={id,...obj};else items.push({id,...obj});render();busy++;try{await api({action:"put",id,data:obj})}finally{busy--}}
 async function patch(id,obj){const it=items.find(x=>x.id===id);if(it)Object.assign(it,obj);render();busy++;try{await api({action:"patch",id,data:obj})}finally{busy--}}
 async function remove(id){items=items.filter(x=>x.id!==id);render();busy++;try{await api({action:"delete",id})}finally{busy--}}
-function setSync(t,bad){const s=$("sync");s.textContent=t;s.classList.toggle("bad",!!bad)}
+function setSync(t,bad){const s=$("sync");s.textContent=t;s.classList.toggle("bad",!!bad);$("hSync").textContent=t;$("hSync").classList.toggle("bad",!!bad)}
 function saveErr(){setSync("保存できませんでした。もう一度お試しください",true);setTimeout(sync,1500)}
 
 /* ---- 表示 ---- */
@@ -322,7 +434,7 @@ function render(){
   $("filters").innerHTML=cats.map(c=>`<button type="button" data-f="${c}" aria-pressed="${c===filter}">${c}</button>`).join("");
   const fl=filter==="すべて"?a:a.filter(i=>i.cat===filter);
   $("allList").innerHTML=fl.length?fl.map(card).join(""):`<div class="empty">該当するものはありません</div>`;
-  renderRec();
+  renderRec();hRender();
   if(!$("sheet").hidden){if(sheetDay)renderDayItems();if(cat)renderPicks()}
 }
 function renderCal(a){
@@ -475,6 +587,110 @@ document.addEventListener("click",async e=>{
 $("prev").onclick=()=>{view.setMonth(view.getMonth()-1);render()};
 $("next").onclick=()=>{view.setMonth(view.getMonth()+1);render()};
 $("thisM").onclick=()=>{view=new Date();view.setDate(1);render()};
+
+/* ================= HACCP 日次チェック =================
+   同じスプレッドシートに status="haccp" の行として、1日1行で保存します（コード.gs の変更は不要） */
+const H_CHECKS=["health","handwash","ice","fruit","tools","cloth"];
+const H_NAMES={health:"体調確認",handwash:"手洗い・消毒",ice:"製氷機・氷周り",fruit:"ガーニッシュ状態",tools:"器具洗浄消毒",cloth:"クロス衛生"};
+const H_TEMP={fridge:{btn:"hFridge",label:"冷蔵庫温度",start:7,max:10},freezer:{btn:"hFreezer",label:"冷凍庫温度",start:-20,max:-18}};
+const H_DAY_START=5; /* 朝5時までは前日の営業分として記録する */
+const hToday=()=>{const d=new Date();d.setHours(d.getHours()-H_DAY_START);return ymd(d)};
+const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||"null");v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
+let loaded=false,hPend=store("haccpPending")||{},hTemp={fridge:null,freezer:null},hDirty=false,hShown="",hSaving=false;
+const hRead=i=>{let r={};try{r=JSON.parse(i.memo)||{}}catch(e){}return {date:i.exp,staff:i.by||"",fridge:r.fridge??null,freezer:r.freezer??null,checks:r.checks||{},notes:r.notes||"",savedAt:r.savedAt||""}};
+const hAll=()=>items.filter(i=>i.status==="haccp").map(hRead).sort((a,b)=>b.date.localeCompare(a.date));
+const t1=v=>v==null?"-":Number(v).toFixed(1);
+/* 電波がない時に端末へ一時保存した分を、一覧に重ねる／あとで送る */
+function hMerge(){for(const [id,o] of Object.entries(hPend)){items=items.filter(i=>i.id!==id);items.push({id,...o})}}
+let hFlushing=null;
+function hFlush(){return hFlushing||(hFlushing=(async()=>{
+  for(const id of Object.keys(hPend)){const o=hPend[id];await api({action:"put",id,data:o});if(hPend[id]===o){delete hPend[id];store("haccpPending",Object.keys(hPend).length?hPend:null)}}
+})().finally(()=>{hFlushing=null}))}
+function hSetTemp(k,v){hTemp[k]=v;const c=H_TEMP[k],b=$(c.btn);b.textContent=v==null?"タップして選択":t1(v)+"℃";b.classList.toggle("unset",v==null);b.classList.toggle("hot",v!=null&&v>c.max)}
+function hFill(r){
+  const s=$("hStaff");if(r&&r.staff&&![...s.options].some(o=>o.value===r.staff))s.add(new Option(r.staff));
+  s.value=r?.staff||"";hSetTemp("fridge",r?.fridge??null);hSetTemp("freezer",r?.freezer??null);
+  for(const k of H_CHECKS)document.querySelector(`[data-h=${k}]`).checked=!!r?.checks?.[k];
+  $("hNotes").value=r?.notes||"";
+}
+function hMsg(t,bad){$("hMsg").textContent=t;$("hMsg").classList.toggle("bad",!!bad)}
+function hForm(){return {staff:$("hStaff").value,fridge:hTemp.fridge,freezer:hTemp.freezer,checks:Object.fromEntries(H_CHECKS.map(k=>[k,document.querySelector(`[data-h=${k}]`).checked])),notes:$("hNotes").value.trim()}}
+function hTouch(){hDirty=true;hMsg("");store("haccpDraft",{date:hShown,...hForm()})}
+function hRender(){
+  const day=hToday(),all=hAll(),rec=all.find(r=>r.date===day),wait=!!hPend["haccp-"+day];
+  if(hShown!==day){hShown=day;hDirty=false;hMsg("");hFill(null);const d=store("haccpDraft");if(d&&d.date===day){hFill(d);hDirty=true}else store("haccpDraft",null)}
+  if(!hDirty)hFill(rec);
+  $("hDate").textContent=mdw(day)+"の営業分";
+  const st=$("hState");st.className="hst"+(wait?" wait":rec?" done":"");st.textContent=wait?"送信待ち":rec?"記録済み":loaded?"未記録":"確認中";
+  $("hBy").textContent=rec?`${rec.staff}${rec.savedAt?`・${new Date(rec.savedAt).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})} 保存`:""}`:"";
+  $("tabBadge").hidden=!loaded||!!rec;
+  if(!hSaving)$("hSave").textContent=rec?"今日の分を保存し直す":"今日の分を保存";
+  const n=active().map(i=>left(eff(i))),x=n.filter(v=>v<0).length,z=n.filter(v=>v===0).length,s3=n.filter(v=>v>0&&v<=3).length;
+  const e=$("hExp");e.classList.toggle("r",x+z+s3>0);
+  e.textContent=x+z+s3?`食材の期限：${[x&&`期限切れ ${x}件`,z&&`今日まで ${z}件`,s3&&`3日以内 ${s3}件`].filter(Boolean).join("・")} ›`:loaded?"食材の期限：3日以内のものはありません":"食材の期限：確認中…";
+  const ms=[...new Set(all.map(r=>r.date.slice(0,7)))],sel=$("hMonth"),keep=sel.value;
+  sel.innerHTML=ms.map(m=>`<option value="${esc(m)}">${esc(m.replace("-","年"))}月</option>`).join("")+`<option value="all">全期間</option>`;
+  if([...sel.options].some(o=>o.value===keep)&&(keep!=="all"||hPicked))sel.value=keep;
+  $("hHist").innerHTML=all.length?all.slice(0,31).map(r=>`<tr><td>${esc(md(r.date))}</td><td>${esc(r.staff)}</td><td>${t1(r.fridge)}</td><td>${t1(r.freezer)}</td><td>${esc(r.notes)}</td></tr>`).join(""):`<tr><td colspan="5">まだ記録がありません</td></tr>`;
+}
+let hPicked=false;$("hMonth").onchange=()=>{hPicked=true};
+$("hStaff").onchange=hTouch;$("hNotes").oninput=hTouch;$("hChecks").addEventListener("change",hTouch);
+$("hSave").onclick=async()=>{
+  if(hSaving)return;
+  if(hToday()!==hShown){hRender();hMsg("日付が変わりました。今日の分をもう一度入力してください",true);return}
+  const f=hForm(),miss=[];
+  if(!f.staff)miss.push("担当スタッフ");if(f.fridge==null)miss.push("冷蔵庫温度");if(f.freezer==null)miss.push("冷凍庫温度");
+  for(const k of H_CHECKS)if(!f.checks[k])miss.push(H_NAMES[k]);
+  if(miss.length){hMsg("まだの項目："+miss.join("、"),true);return}
+  const hot=Object.entries(H_TEMP).filter(([k,c])=>f[k]>c.max).map(([k,c])=>`${c.label}が高め（${t1(f[k])}℃）`);
+  if(hot.length&&!f.notes){hMsg(hot.join("・")+"。備考に、どう対応したかを書いてください",true);return}
+  const day=hShown,id="haccp-"+day,now=new Date().toISOString(),old=items.find(i=>i.id===id);
+  const {staff,...body}=f;
+  hPend[id]={name:"HACCP日次チェック",exp:day,cat:"HACCP",place:"",qty:`冷蔵${t1(f.fridge)}℃ 冷凍${t1(f.freezer)}℃`,memo:JSON.stringify({...body,savedAt:now}),by:staff,openDays:0,opened:"",status:"haccp",created:old?.created||now,closed:""};
+  store("haccpPending",hPend);hMerge();hDirty=false;store("haccpDraft",null);
+  hSaving=true;$("hSave").disabled=true;$("hSave").textContent="保存中…";busy++;render();
+  try{await hFlush();if(hPend[id])await hFlush();hMsg("保存しました")}
+  catch(e){if(e.message==="pw")showLogin("パスワードが変わったようです");hMsg("通信できないため、この端末に一時保存しました。アプリを開いておくと、電波が戻った時に自動で送ります",true)}
+  busy--;hSaving=false;$("hSave").disabled=false;render();
+};
+/* 温度のドラムロール */
+const H_VALS=Array.from({length:801},(_,i)=>(i-400)/10);let hKey="",hIdx=0;
+const hSel=i=>{const d=$("hDrum");d.querySelector(".sel")?.classList.remove("sel");hIdx=i;d.children[i+1]?.classList.add("sel")};
+function hOpenDrum(k){hKey=k;const c=H_TEMP[k];$("hDrumT").textContent=c.label;
+  $("hDrum").innerHTML='<div class="pad"></div>'+H_VALS.map((v,i)=>`<div class="it" data-i="${i}">${t1(v)}℃</div>`).join("")+'<div class="pad"></div>';
+  $("hDrumBg").hidden=false;const i=Math.round((hTemp[k]??c.start)*10)+400;$("hDrum").scrollTop=i*44;hSel(i)}
+$("hDrum").addEventListener("scroll",()=>{const i=Math.max(0,Math.min(800,Math.round($("hDrum").scrollTop/44)));if(i!==hIdx)hSel(i)});
+$("hDrum").addEventListener("click",e=>{const t=e.target.closest(".it");if(t){$("hDrum").scrollTop=t.dataset.i*44;hSel(+t.dataset.i)}});
+$("hFridge").onclick=()=>hOpenDrum("fridge");$("hFreezer").onclick=()=>hOpenDrum("freezer");
+$("hDrumNo").onclick=()=>{$("hDrumBg").hidden=true};
+$("hDrumBg").addEventListener("click",e=>{if(e.target===$("hDrumBg"))$("hDrumBg").hidden=true});
+$("hDrumOk").onclick=()=>{hSetTemp(hKey,H_VALS[hIdx]);$("hDrumBg").hidden=true;hTouch()};
+/* 記録表・CSV */
+const hRows=()=>{const m=$("hMonth").value;return hAll().filter(r=>m==="all"||r.date.startsWith(m)).reverse()};
+$("hOpenRep").onclick=()=>{
+  const rows=hRows(),m=$("hMonth").value,first=hAll().at(-1)?.date||"-";
+  const tp=(v,x)=>v!=null&&v>x?`<span class="bad">${t1(v)}</span>`:t1(v);
+  const per=m==="all"?(rows.length?`${rows[0].date} 〜 ${rows.at(-1).date}`:"-"):m.replace("-","年")+"月";
+  $("hRepBody").innerHTML=`<h2>衛生管理記録（HACCPの考え方を取り入れた衛生管理）</h2>
+  <p>店舗名：Bar SPEC　／　期間：${esc(per)}（${rows.length}日分）<br>出力日：${todayStr()}　／　この記録の開始日：${esc(first)}</p>
+  <table><thead><tr><th rowspan="2">日付</th><th rowspan="2">担当</th><th colspan="2">温度（℃）</th><th colspan="6">一般衛生管理の確認</th><th rowspan="2" style="width:28%">備考（異常時の対応・廃棄など）</th></tr>
+  <tr><th>冷蔵庫</th><th>冷凍庫</th><th>従業員<br>体調</th><th>手洗い<br>消毒</th><th>製氷機<br>氷周り</th><th>カットフルーツ<br>ガーニッシュ</th><th>器具<br>洗浄消毒</th><th>クロス<br>衛生</th></tr></thead>
+  <tbody>${rows.length?rows.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.staff)}</td><td>${tp(r.fridge,10)}</td><td>${tp(r.freezer,-18)}</td>${H_CHECKS.map(k=>`<td>${r.checks[k]?"○":'<span class="bad">×</span>'}</td>`).join("")}<td class="l">${esc(r.notes)}</td></tr>`).join(""):'<tr><td colspan="11">この期間の記録はありません</td></tr>'}</tbody></table>
+  <p>○＝実施・異常なし　×＝未実施　赤字＝基準外（冷蔵庫10℃超／冷凍庫-18℃超）<br>基準外のときは、備考欄に対応内容を記録しています。日付は営業日です（深夜は前日の営業分）。</p><div class="sign">確認者<span></span></div>`;
+  $("hReport").hidden=false;document.body.classList.add("rep");document.body.style.overflow="hidden"};
+$("hRepClose").onclick=()=>{$("hReport").hidden=true;document.body.classList.remove("rep");document.body.style.overflow=""};
+$("hRepPrint").onclick=()=>window.print();
+$("hCsv").onclick=async()=>{
+  const rows=hRows();if(!rows.length){hMsg("まだ記録がありません",true);return}
+  const q=v=>{v=String(v??"");return /[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v};
+  const csv=[["date","staff","health","handwash","iceClean","fruitCheck","toolsClean","clothHygiene","fridgeTemp","freezerTemp","notes","savedAt"],...rows.map(r=>[r.date,r.staff,...H_CHECKS.map(k=>r.checks[k]?"OK":"NG"),r.fridge,r.freezer,r.notes,r.savedAt])].map(r=>r.map(q).join(",")).join("\n");
+  const file=new File(["\uFEFF"+csv],`HACCP_BarSPEC_${$("hMonth").value}.csv`,{type:"text/csv"});
+  try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:"HACCP記録（Bar SPEC）"});return}}catch(e){if(e.name==="AbortError")return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+/* 下の切り替えボタン */
+function hTab(h){$("viewUse").hidden=h;$("viewH").hidden=!h;$("tabUse").setAttribute("aria-pressed",String(!h));$("tabH").setAttribute("aria-pressed",String(h));scrollTo(0,0)}
+$("tabUse").onclick=()=>hTab(false);$("tabH").onclick=()=>hTab(true);$("hExp").onclick=()=>{hTab(false);document.querySelector(".alert").scrollIntoView()};
+if(location.hash==="#haccp")hTab(true);
 
 /* ---- ログイン・接続 ---- */
 $("pwShow").onchange=()=>{$("pw").type=$("pwShow").checked?"text":"password"};
