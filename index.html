@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SPEC 使い切り＋HACCP</title>
+<title>SPEC HACCP＋使い切り</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon-32.png">
@@ -47,7 +47,7 @@ header h1{font-size:clamp(22px,5vw,34px);color:var(--gold)}
 .legend{display:flex;gap:12px;font-size:13px;color:var(--mute);flex-wrap:wrap}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 </style>
-<div id="viewUse">
+<div id="viewUse" hidden>
 <header><div class="wrap">
   <h1>SPEC 使い切りカレンダー</h1>
   <div>
@@ -240,7 +240,7 @@ footer{color:var(--mute);font-size:12px;padding:16px 0 150px;border-top:1px soli
   body.rep{background:#fff}body.rep>*:not(#hReport){display:none!important}
   body.rep #hReport{position:static;overflow:visible}#hReport .bar{display:none}#hRepBody{padding:0;min-width:0}#hRepBody tr{break-inside:avoid}}
 </style>
-<div id="viewH" hidden><div class="wrap">
+<div id="viewH"><div class="wrap">
   <div class="hhead"><h1>HACCP 日次チェック</h1><div id="hSync"></div></div>
   <div class="hbox"><div class="hday"><b id="hDate"></b><span class="hst" id="hState">未記録</span></div>
     <div id="hBy"></div></div>
@@ -276,7 +276,7 @@ footer{color:var(--mute);font-size:12px;padding:16px 0 150px;border-top:1px soli
     <div class="htbl"><table><thead><tr><th>日付</th><th>担当</th><th>冷蔵</th><th>冷凍</th><th>備考</th></tr></thead><tbody id="hHist"></tbody></table></div>
   </details>
 </div></div>
-<nav id="tabs"><button type="button" id="tabUse" aria-pressed="true">使い切り</button><button type="button" id="tabH" aria-pressed="false">HACCP<i id="tabBadge" hidden>未記録</i></button><button type="button" id="theme">暗くする</button></nav>
+<nav id="tabs"><button type="button" id="tabH" aria-pressed="true">HACCP<i id="tabBadge" hidden>未記録</i></button><button type="button" id="tabUse" aria-pressed="false">使い切り</button><button type="button" id="theme">暗くする</button></nav>
 <div id="hDrumBg" hidden><div class="hdrum" role="dialog" aria-modal="true" aria-labelledby="hDrumT">
   <div class="top"><button type="button" id="hDrumNo">やめる</button><b id="hDrumT"></b><button type="button" class="pri" id="hDrumOk">決定</button></div>
   <div class="dwrap"><div id="hDrum"></div></div>
@@ -354,7 +354,7 @@ footer{color:var(--mute);font-size:12px;padding:16px 0 150px;border-top:1px soli
 </style>
 <div id="login" hidden>
   <form id="loginF">
-    <h1>SPEC 使い切り＋HACCP</h1>
+    <h1>SPEC HACCP＋使い切り</h1>
     <label>パスワード<input type="password" id="pw" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url"></label>
     <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)"><input type="checkbox" id="pwShow" style="width:22px;min-height:22px;height:22px"> 入力した文字を表示する</label>
     <p id="loginErr"></p>
@@ -706,7 +706,6 @@ hTheme();
 /* 切り替えボタン */
 function hTab(h){$("viewUse").hidden=h;$("viewH").hidden=!h;$("tabUse").setAttribute("aria-pressed",String(!h));$("tabH").setAttribute("aria-pressed",String(h));scrollTo(0,0)}
 $("tabUse").onclick=()=>hTab(false);$("tabH").onclick=()=>hTab(true);$("hExp").onclick=()=>{hTab(false);document.querySelector(".alert").scrollIntoView()};
-if(location.hash==="#haccp")hTab(true);
 
 /* ---- ログイン・接続 ---- */
 $("pwShow").onchange=()=>{$("pw").type=$("pwShow").checked?"text":"password"};
